@@ -1,0 +1,1295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NeGECAD: Neural Geometry Encoding for CAD Program Reconstruction of Curved Surfaces</title>
+  <meta name="description" content="NeGECAD (AAAI 2027): a mesh tokenizer that turns dense attributed surface samples into mesh latent tokens for CAD program reconstruction.">
+  <meta property="og:title" content="NeGECAD: Neural Geometry Encoding for CAD Program Reconstruction of Curved Surfaces">
+  <meta property="og:description" content="AAAI 2027. Mesh latent tokens for CAD program reconstruction of curved surfaces.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://negecad.github.io/">
+  <meta property="og:image" content="https://negecad.github.io/static/images/overview.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://negecad.github.io/">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;500;600;700&family=Roboto+Mono:wght@400&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-paper: #e8e7e3;
+      --bg-sheet: #efeeec;
+      --bg-well: #efeeeb;
+      --bg-btn: #fafafa;
+      --bg-head: #ffffff;
+      --bg-img-load: #d4d4d0;
+
+      --ink-primary: #20211e;
+      --ink-secondary: #222222;
+      --ink-caption: #333333;
+      --ink-copy: #111111;
+      --ink-black: #000000;
+
+      --muted-meta: #888888;
+      --muted-abstract: #777777;
+      --muted-notes: #666666;
+      --muted-th: #aaaaaa;
+      --muted-copyright: #bbbbbb;
+
+      --rule-sheet: #d5d5d3;
+      --rule-grid: #d7d7d5;
+      --rule-section: #dddddd;
+      --rule-bib: #d8d8d6;
+      --rule-row: #e3e3e0;
+
+      --marker-hollow-bg: #bbbbbb;
+      --marker-hollow-border: #777777;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    html {
+      background-color: var(--bg-paper);
+      color: var(--ink-primary);
+      font-family: 'Arimo', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      margin: 0;
+      padding: 23px 0;
+      min-height: 100vh;
+      background-color: var(--bg-paper);
+      background-image:
+        linear-gradient(to right, var(--rule-grid) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--rule-grid) 1px, transparent 1px);
+      background-size: 16px 16px;
+      background-position: top center;
+    }
+
+    .sheet {
+      width: 100%;
+      max-width: 1394px;
+      margin: 0 auto;
+      background-color: var(--bg-sheet);
+      border-left: 1px solid var(--rule-sheet);
+      border-right: 1px solid var(--rule-sheet);
+      padding: 15px 17px 0 17px;
+    }
+
+    /* Header / Title Block */
+    .header-block {
+      min-height: 192px;
+      padding: 10px 0 16px 0;
+      border-bottom: 1px solid var(--rule-section);
+      display: grid;
+      grid-template-columns: 52.2% 1fr;
+      align-items: start;
+      gap: 0;
+    }
+
+    .title-col {
+      align-self: center;
+      padding-right: 24px;
+    }
+
+    .paper-title {
+      margin: 0;
+      font-size: 42px;
+      line-height: 45px;
+      font-weight: 700;
+      letter-spacing: -1px;
+      color: var(--ink-primary);
+    }
+
+    .title-line-wrap {
+      display: block;
+      overflow: hidden;
+    }
+
+    .title-line {
+      display: block;
+    }
+
+    .meta-col {
+      padding-top: 0;
+    }
+
+    .authors-line {
+      margin: 0;
+      font-size: 14px;
+      line-height: 17.5px;
+      font-weight: 400;
+      color: var(--muted-meta);
+    }
+
+    .affiliation-line {
+      margin: 4px 0 0 0;
+      font-size: 14px;
+      line-height: 17.5px;
+      font-weight: 400;
+      color: var(--muted-meta);
+    }
+
+    .venue-line {
+      margin: 18px 0 0 0;
+      font-size: 14px;
+      line-height: 17.5px;
+      font-weight: 400;
+      color: var(--muted-meta);
+    }
+
+    .link-buttons {
+      margin-top: 17px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .action-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background-color: var(--bg-btn);
+      color: var(--ink-secondary);
+      border: 1px solid var(--rule-section);
+      padding: 2px 12px;
+      min-height: 25px;
+      font-family: 'Arimo', sans-serif;
+      font-size: 14px;
+      line-height: 17.5px;
+      font-weight: 400;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+    }
+
+    .action-btn svg {
+      width: 1em;
+      height: 1em;
+      flex-shrink: 0;
+      transition: transform 120ms ease;
+    }
+
+    .action-btn:hover,
+    .action-btn:focus-visible {
+      background-color: var(--ink-primary);
+      color: var(--bg-btn);
+      border-color: var(--ink-primary);
+      outline: none;
+    }
+
+    .action-btn:hover .icon-ext,
+    .action-btn:focus-visible .icon-ext {
+      transform: translate(2px, -2px);
+    }
+
+    /* Teaser */
+    .teaser-section {
+      min-height: 650px;
+      padding: 54px 76px 75px 76px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .teaser-well {
+      width: 375px;
+      height: 375px;
+      background-color: var(--bg-well);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .teaser-well img {
+      width: 375px;
+      height: 375px;
+      display: block;
+      object-fit: cover;
+      background-color: var(--bg-img-load);
+    }
+
+    .teaser-caption {
+      margin: 14px 0 0 0;
+      max-width: 780px;
+      text-align: center;
+      font-size: 11px;
+      line-height: 13px;
+      font-weight: 400;
+      color: var(--ink-caption);
+    }
+
+    /* Paper figures keep their own aspect ratio */
+    .teaser-well.figure-wide,
+    .teaser-well.figure-wide img {
+      width: 100%;
+      max-width: 1100px;
+      height: auto;
+    }
+
+    .teaser-section.has-figure {
+      min-height: 0;
+    }
+
+    .method-well.figure-fit,
+    .method-well.figure-fit img {
+      height: auto;
+    }
+
+    .qual-grid.qual-single {
+      min-height: 0;
+      grid-template-columns: 1fr;
+    }
+
+    .qual-single .qual-frame {
+      aspect-ratio: auto;
+    }
+
+    .qual-single .qual-frame img {
+      height: auto;
+      object-fit: contain;
+    }
+
+    .qual-single .qual-card:hover .qual-frame img {
+      transform: none;
+    }
+
+    .figure-note {
+      margin: 10px 0 0 0;
+      font-size: 11px;
+      line-height: 14px;
+      font-weight: 400;
+      color: var(--ink-caption);
+    }
+
+    .action-btn[aria-disabled="true"] {
+      opacity: 0.55;
+      pointer-events: none;
+    }
+
+    .corresponding-note {
+      margin: 4px 0 0 0;
+      font-size: 12px;
+      line-height: 15px;
+      color: var(--muted-meta);
+    }
+
+    /* Two-column layout helper */
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .section-heading {
+      margin: 0;
+      font-size: 18px;
+      line-height: 22px;
+      font-weight: 500;
+      letter-spacing: -0.5px;
+      color: var(--ink-primary);
+    }
+
+    /* Abstract */
+    .abstract-section {
+      padding: 28px 0 22px 0;
+    }
+
+    .abstract-heading {
+      margin-bottom: 2px;
+    }
+
+    .abstract-body {
+      padding-top: 4px;
+      font-size: 15px;
+      line-height: 19.5px;
+      font-weight: 400;
+      color: var(--muted-abstract);
+    }
+
+    .abstract-body p {
+      margin: 0 0 10px 0;
+    }
+
+    .abstract-body p:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Method */
+    .method-section {
+      padding: 25px 0 24px 0;
+    }
+
+    .method-figure-wrap {
+      min-height: 530px;
+      padding: 30px 32px 0 32px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .method-well {
+      width: 370px;
+      height: 370px;
+      background-color: var(--bg-well);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .method-well img {
+      width: 370px;
+      height: 370px;
+      display: block;
+      object-fit: cover;
+      background-color: var(--bg-img-load);
+    }
+
+    .method-caption {
+      margin: 12px 0 0 0;
+      max-width: 440px;
+      text-align: center;
+      font-size: 11px;
+      line-height: 13px;
+      font-weight: 400;
+      color: var(--ink-caption);
+    }
+
+    .method-notes {
+      padding-top: 120px;
+      padding-left: 22%;
+      display: flex;
+      flex-direction: column;
+      gap: 23px;
+    }
+
+    .method-note-lead {
+      margin: 0;
+      font-size: 16px;
+      line-height: 20px;
+      font-weight: 400;
+      color: var(--muted-notes);
+    }
+
+    .method-note {
+      margin: 0;
+      font-size: 13px;
+      line-height: 16px;
+      font-weight: 400;
+      color: var(--muted-notes);
+    }
+
+    /* Key Numbers */
+    .key-numbers-section {
+      padding: 22px 0 25px 0;
+    }
+
+    .stat-figure {
+      margin: 0;
+      font-size: 44px;
+      line-height: 44px;
+      font-weight: 700;
+      letter-spacing: -2px;
+      color: var(--ink-primary);
+    }
+
+    .stat-caption {
+      margin: 7px 0 0 0;
+      font-size: 13px;
+      line-height: 15px;
+      font-weight: 500;
+      color: var(--ink-primary);
+    }
+
+    .stat-note {
+      margin: 12px 0 0 0;
+      font-size: 14px;
+      line-height: 18px;
+      font-weight: 400;
+      color: var(--ink-primary);
+    }
+
+    /* Tables */
+    .table-section {
+      padding: 18px 0 22px 0;
+    }
+
+    .table-section .section-heading {
+      margin-bottom: 12px;
+    }
+
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      line-height: 17.5px;
+      font-weight: 400;
+      color: var(--ink-secondary);
+    }
+
+    .data-table thead tr {
+      background-color: var(--bg-head);
+    }
+
+    .data-table th {
+      padding: 5px 8px;
+      font-size: 12px;
+      line-height: 14px;
+      font-weight: 400;
+      text-transform: uppercase;
+      color: var(--muted-th);
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    .data-table th.num,
+    .data-table td.num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .data-table th.group-head {
+      text-align: center;
+      border-bottom: 1px solid var(--rule-row);
+    }
+
+    .data-table tbody tr {
+      position: relative;
+      border-top: 1px solid var(--rule-row);
+      transition: background-color 100ms ease;
+    }
+
+    .data-table tbody tr:hover {
+      background-color: var(--bg-head);
+    }
+
+    .data-table td {
+      padding: 4px 8px;
+      white-space: nowrap;
+    }
+
+    .method-cell {
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .marker {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      margin-right: 5px;
+      flex-shrink: 0;
+    }
+
+    .marker-hollow {
+      background-color: var(--marker-hollow-bg);
+      border: 1px solid var(--marker-hollow-border);
+    }
+
+    .marker-solid {
+      background-color: var(--ink-black);
+      border: 1px solid var(--ink-black);
+      transition: background-color 220ms ease;
+    }
+
+    /* Row plot rule overlay for signature animation */
+    .data-table tbody tr.plot-row {
+      border-top-color: transparent;
+      background-image: linear-gradient(to right, var(--rule-row), var(--rule-row));
+      background-repeat: no-repeat;
+      background-position: left top;
+      background-size: 100% 1px;
+    }
+
+    /* Qualitative comparison */
+    .qual-section {
+      padding: 18px 0 24px 0;
+    }
+
+    .qual-section .section-heading {
+      margin-bottom: 16px;
+    }
+
+    .qual-grid {
+      min-height: 660px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      column-gap: 12px;
+      row-gap: 18px;
+    }
+
+    .qual-card {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .qual-label {
+      margin: 0 0 6px 0;
+      font-size: 14px;
+      line-height: 17.5px;
+      font-weight: 400;
+      color: var(--ink-primary);
+      text-decoration: none;
+    }
+
+    .qual-card:hover .qual-label {
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .qual-frame {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      background-color: var(--bg-well);
+      overflow: hidden;
+    }
+
+    .qual-frame img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+      background-color: var(--bg-img-load);
+      transition: transform 200ms ease;
+    }
+
+    .qual-card:hover .qual-frame img {
+      transform: scale(1.02);
+    }
+
+    /* BibTeX */
+    .bibtex-section {
+      padding: 16px 0 22px 0;
+    }
+
+    .bibtex-box {
+      position: relative;
+      background-color: var(--bg-well);
+      border: 1px solid var(--rule-bib);
+      padding: 12px 13px;
+    }
+
+    .bibtex-code {
+      margin: 0;
+      font-family: 'Roboto Mono', monospace;
+      font-size: 12px;
+      line-height: 16.8px;
+      font-weight: 400;
+      color: var(--ink-secondary);
+      white-space: pre-wrap;
+      word-break: break-word;
+      padding-right: 64px;
+    }
+
+    .copy-control {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: transparent;
+      border: 1px solid transparent;
+      padding: 2px 6px;
+      font-family: 'Arimo', sans-serif;
+      font-size: 11px;
+      line-height: 13px;
+      font-weight: 400;
+      color: var(--ink-copy);
+      cursor: pointer;
+      transition: background-color 120ms ease, color 120ms ease;
+    }
+
+    .copy-control:hover,
+    .copy-control:focus-visible {
+      background-color: var(--ink-copy);
+      color: var(--bg-btn);
+      outline: none;
+    }
+
+    /* Footer */
+    .site-footer {
+      border-top: 1px solid var(--rule-section);
+      padding: 17px 0 18px 0;
+      font-size: 10px;
+      line-height: 12px;
+      font-weight: 400;
+    }
+
+    .footer-copyright {
+      margin: 0 0 3px 0;
+      color: var(--muted-copyright);
+    }
+
+    .footer-credits {
+      margin: 0;
+      color: var(--muted-meta);
+    }
+
+    .footer-right {
+      text-align: right;
+      color: var(--muted-meta);
+      align-self: end;
+    }
+
+    .site-footer a {
+      color: inherit;
+      text-decoration: underline;
+    }
+
+    /* Motion states (only applied when JS adds .js-anim to html) */
+    html.js-anim .title-line {
+      transform: translateY(12px);
+      opacity: 0;
+      transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1), opacity 500ms ease-out;
+    }
+
+    html.js-anim .title-line.is-visible {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    html.js-anim .meta-col {
+      opacity: 0;
+      transition: opacity 300ms ease;
+    }
+
+    html.js-anim .meta-col.is-visible {
+      opacity: 1;
+    }
+
+    html.js-anim .teaser-well img {
+      clip-path: inset(100% 0 0 0);
+      transition: clip-path 700ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html.js-anim .teaser-well.is-visible img {
+      clip-path: inset(0 0 0 0);
+    }
+
+    html.js-anim .abstract-body {
+      opacity: 0;
+      transition: opacity 400ms ease;
+    }
+
+    html.js-anim .abstract-body.is-visible {
+      opacity: 1;
+    }
+
+    html.js-anim .method-well img {
+      clip-path: inset(0 100% 0 0);
+      transition: clip-path 800ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html.js-anim .method-well.is-visible img {
+      clip-path: inset(0 0 0 0);
+    }
+
+    html.js-anim .data-table tbody tr.plot-row {
+      background-size: 0% 1px;
+      transition: background-size 400ms cubic-bezier(0.22, 1, 0.36, 1), background-color 100ms ease;
+    }
+
+    html.js-anim .data-table tbody tr.plot-row.is-plotted {
+      background-size: 100% 1px;
+    }
+
+    html.js-anim .data-table tbody tr.plot-row .marker-solid {
+      background-color: transparent;
+    }
+
+    html.js-anim .data-table tbody tr.plot-row.is-filled .marker-solid {
+      background-color: var(--ink-black);
+    }
+
+    html.js-anim .qual-card .qual-frame img {
+      clip-path: inset(0 0 100% 0);
+      transition: clip-path 500ms cubic-bezier(0.22, 1, 0.36, 1), transform 200ms ease;
+    }
+
+    html.js-anim .qual-card.is-visible .qual-frame img {
+      clip-path: inset(0 0 0 0);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html.js-anim .title-line,
+      html.js-anim .meta-col,
+      html.js-anim .teaser-well img,
+      html.js-anim .abstract-body,
+      html.js-anim .method-well img,
+      html.js-anim .data-table tbody tr.plot-row,
+      html.js-anim .data-table tbody tr.plot-row .marker-solid,
+      html.js-anim .qual-card .qual-frame img {
+        transition: none !important;
+        transform: none !important;
+        opacity: 1 !important;
+        clip-path: none !important;
+        background-size: 100% 1px !important;
+      }
+      html.js-anim .data-table tbody tr.plot-row .marker-solid {
+        background-color: var(--ink-black) !important;
+      }
+    }
+
+    /* Responsive <= 1100px */
+    @media (max-width: 1100px) {
+      .sheet {
+        max-width: calc(100% - 24px);
+      }
+      .paper-title {
+        font-size: 34px;
+        line-height: 38px;
+      }
+    }
+
+    /* Responsive <= 700px */
+    @media (max-width: 700px) {
+      body {
+        padding: 12px 0;
+      }
+
+      .sheet {
+        max-width: calc(100% - 16px);
+        padding: 12px 14px 0 14px;
+      }
+
+      .header-block {
+        min-height: auto;
+        grid-template-columns: 1fr;
+        gap: 18px;
+      }
+
+      .title-col {
+        padding-right: 0;
+      }
+
+      .paper-title {
+        font-size: 30px;
+        line-height: 34px;
+      }
+
+      .authors-line,
+      .affiliation-line,
+      .venue-line,
+      .action-btn {
+        font-size: 13px;
+        line-height: 16px;
+      }
+
+      .teaser-section {
+        min-height: 370px;
+        padding: 28px 0 32px 0;
+      }
+
+      .teaser-well:not(.figure-wide),
+      .teaser-well:not(.figure-wide) img {
+        width: 240px;
+        height: 240px;
+      }
+
+      .two-col {
+        grid-template-columns: 1fr;
+        gap: 18px;
+      }
+
+      .section-heading {
+        font-size: 17px;
+        line-height: 21px;
+      }
+
+      .abstract-body {
+        padding-top: 0;
+        font-size: 14px;
+        line-height: 20px;
+      }
+
+      .method-figure-wrap {
+        min-height: 330px;
+        padding: 16px 0 0 0;
+      }
+
+      .method-well,
+      .method-well img {
+        width: 230px;
+        height: 230px;
+      }
+
+      .method-well.figure-fit,
+      .method-well.figure-fit img {
+        width: 100%;
+        max-width: 370px;
+        height: auto;
+      }
+
+      .method-notes {
+        padding-top: 0;
+        padding-left: 0;
+        gap: 14px;
+      }
+
+      .method-note-lead,
+      .method-note {
+        font-size: 14px;
+        line-height: 18px;
+      }
+
+      .stat-figure {
+        font-size: 38px;
+        line-height: 38px;
+      }
+
+      .data-table {
+        font-size: 11px;
+        line-height: 14px;
+      }
+
+      .data-table th {
+        font-size: 10px;
+      }
+
+      .qual-grid {
+        min-height: auto;
+        grid-template-columns: repeat(2, 1fr);
+        row-gap: 14px;
+      }
+
+      .bibtex-code {
+        font-size: 10px;
+        line-height: 14px;
+      }
+
+      .site-footer {
+        font-size: 9px;
+        line-height: 11px;
+      }
+
+      .footer-right {
+        text-align: left;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="sheet">
+    <!-- 1. Header -->
+    <header class="header-block">
+      <div class="title-col">
+        <h1 class="paper-title">
+          <span class="title-line-wrap"><span class="title-line">NeGECAD: Neural Geometry</span></span>
+          <span class="title-line-wrap"><span class="title-line">Encoding for CAD Program</span></span>
+          <span class="title-line-wrap"><span class="title-line">Reconstruction of Curved Surfaces</span></span>
+        </h1>
+      </div>
+      <div class="meta-col">
+        <p class="authors-line">Leonardo, Zhenyang Liu, Xiaodong Ge, Qi Deng, Bin Li, Xiangyang Xue*</p>
+        <p class="affiliation-line">College of Computer Science and Artificial Intelligence, Fudan University</p>
+        <p class="corresponding-note">* Corresponding author</p>
+        <p class="venue-line">AAAI 2027</p>
+        <div class="link-buttons">
+          <a class="action-btn" aria-disabled="true">
+            <svg class="icon-ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+              <polyline points="15 3 21 3 21 9"></polyline>
+              <line x1="10" y1="14" x2="21" y2="3"></line>
+            </svg>
+            <span>Paper (coming soon)</span>
+          </a>
+          <a class="action-btn" aria-disabled="true">
+            <svg class="icon-ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+              <polyline points="15 3 21 3 21 9"></polyline>
+              <line x1="10" y1="14" x2="21" y2="3"></line>
+            </svg>
+            <span>arXiv (coming soon)</span>
+          </a>
+          <a href="https://github.com/Hyrsta/NeGECAD" target="_blank" rel="noopener noreferrer" class="action-btn">
+            <svg class="icon-ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+              <polyline points="15 3 21 3 21 9"></polyline>
+              <line x1="10" y1="14" x2="21" y2="3"></line>
+            </svg>
+            <span>Code</span>
+          </a>
+          <button type="button" class="action-btn" id="header-copy-bib">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="9" y="9" width="13" height="13"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+            <span id="header-copy-label">Copy BibTeX</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 2. Teaser Figure -->
+    <section class="teaser-section has-figure" aria-label="Overview figure">
+      <div class="teaser-well figure-wide">
+        <img
+          src="static/images/overview.png"
+          alt="Previous methods give a vision-language model a sampled point cloud, rendered images and an instruction. NeGECAD replaces the point cloud with tokens from a mesh tokenizer that reads the observed mesh, and the model writes an editable CAD program."
+          width="2000"
+          height="685"
+          data-img="0"
+        >
+      </div>
+      <p class="teaser-caption">
+        Previous methods (left) use a sparse point cloud sampled from the surface mesh. NeGECAD (right) uses mesh latent tokens to capture the curved-surface geometry that sparse sampling misses. From these tokens, the rendered views and the instruction text, the vision-language model writes a CadQuery program that executes into an editable CAD model.
+      </p>
+    </section>
+
+    <!-- 3. Abstract -->
+    <section class="abstract-section two-col" id="abstract">
+      <div>
+        <h2 class="section-heading abstract-heading">Abstract</h2>
+      </div>
+      <div class="abstract-body">
+        <p>CAD program reconstruction takes observed 3D geometry and recovers the sequence of parametric modeling operations behind it as an executable program, restoring the shape to an editable CAD model. Existing large-language-model-based pipelines typically convert the input 3D geometry into a sparse point cloud, which preserves global shape.</p>
+        <p>However, this conversion discards the dense local surface structure needed to recover precise construction parameters.</p>
+        <p>To supply the geometric features that accurate curved-surface reconstruction requires, we introduce NeGECAD, a neural geometry encoding that uses a mesh tokenizer to compress dense attributed surface samples into a compact set of mesh latent tokens. This tokenizer cross-attends learned queries to the input samples and refines them through a self-attention stack, outputting tokens that jointly encode global geometry and fine local surface structure.</p>
+        <p>The tokenizer is trained as the encoder of a shape autoencoder that reconstructs occupancy, learning from 3D geometry alone, without any ground-truth CAD programs.</p>
+        <p>At the same input-token budget, NeGECAD outperforms the point-cloud pipeline by 2.6 IoU points on DeepCAD and 2.9 on the Fusion360 benchmark. Adding a small set of rendered views, NeGECAD achieves 83.0 IoU on Fusion360, a new state of the art under a matched training and inference protocol.</p>
+        <p>More importantly, the gains concentrate on curved surfaces. With rendered views, the paired per-mesh gain over the point-cloud pipeline is 3.3 IoU on the curved subset of DeepCAD against 1.1 on the prismatic subset, a statistically significant difference, and Fusion360 shows the same direction with 3.6 against 2.2, highlighting NeGECAD's strength in reconstructing curved surfaces.</p>
+      </div>
+    </section>
+
+    <!-- 4. Method -->
+    <section class="method-section two-col" id="method">
+      <div class="method-figure-wrap">
+        <div class="method-well figure-fit">
+          <img
+            src="static/images/tokenizer.png"
+            alt="The mesh tokenizer: 8,192 surface samples with positions and attributes are embedded and cross-attended by 256 learned queries, refined by six self-attention blocks into 256 mesh latents. An occupancy decoder classifies query points as inside or outside during pretraining."
+            width="2000"
+            height="1939"
+            data-img="1"
+          >
+        </div>
+        <p class="method-caption">Mesh tokenizer pretraining. The encoder (left) compresses 8,192 attributed surface samples into 256 mesh latents. The occupancy decoder (right) predicts inside or outside per query and is discarded after pretraining.</p>
+      </div>
+      <div class="method-notes">
+        <p class="method-note-lead">8,192 attributed surface samples become 256 mesh latent tokens.</p>
+        <p class="method-note">The tokenizer is pretrained by occupancy prediction, without using CAD programs.</p>
+        <p class="method-note">The frozen tokenizer feeds a Qwen2-VL-2B generator, fine-tuned to write CadQuery code.</p>
+      </div>
+    </section>
+
+    <!-- 5. Key Numbers -->
+    <section class="key-numbers-section two-col" id="key-numbers">
+      <div>
+        <h2 class="section-heading">Key numbers</h2>
+      </div>
+      <div>
+        <p class="stat-figure">83.0</p>
+        <p class="stat-caption">IoU on Fusion360 with mesh + 4 views, a new state of the art under a matched training and inference protocol.</p>
+        <p class="stat-note">+2.6 IoU on DeepCAD and +2.9 IoU on Fusion360 over cadrille at the same 256-token budget. Mesh latent tokens improve reconstruction over point-cloud tokens, with the largest gains on curved geometry.</p>
+      </div>
+    </section>
+
+    <!-- 6. Results Table -->
+    <section class="table-section" id="results">
+      <h2 class="section-heading">Results</h2>
+      <div class="table-scroll">
+        <table class="data-table" id="results-table">
+          <thead>
+            <tr>
+              <th rowspan="2">METHOD</th>
+              <th rowspan="2">INPUT</th>
+              <th colspan="3" class="group-head">DEEPCAD</th>
+              <th colspan="3" class="group-head">FUSION360</th>
+            </tr>
+            <tr>
+              <th class="num">IoU</th>
+              <th class="num">CD</th>
+              <th class="num">IR</th>
+              <th class="num">IoU</th>
+              <th class="num">CD</th>
+              <th class="num">IR</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="plot-row">
+              <td><span class="method-cell"><span class="marker marker-hollow" aria-hidden="true"></span>CAD-Recode</span></td>
+              <td>point cloud</td>
+              <td class="num">87.1</td>
+              <td class="num">.18</td>
+              <td class="num">3.1</td>
+              <td class="num">79.1</td>
+              <td class="num">.19</td>
+              <td class="num">5.0</td>
+            </tr>
+            <tr class="plot-row">
+              <td><span class="method-cell"><span class="marker marker-hollow" aria-hidden="true"></span>cadrille</span></td>
+              <td>point cloud</td>
+              <td class="num">87.1</td>
+              <td class="num">.18</td>
+              <td class="num">2.1</td>
+              <td class="num">79.8</td>
+              <td class="num">.19</td>
+              <td class="num">2.8</td>
+            </tr>
+            <tr class="plot-row">
+              <td><span class="method-cell"><span class="marker marker-hollow" aria-hidden="true"></span>CADReasoner t=1</span></td>
+              <td>point cloud + 8 views</td>
+              <td class="num">88.3</td>
+              <td class="num">.17</td>
+              <td class="num">1.5</td>
+              <td class="num">82.4</td>
+              <td class="num">.17</td>
+              <td class="num">4.0</td>
+            </tr>
+            <tr class="plot-row">
+              <td><span class="method-cell"><span class="marker marker-solid" aria-hidden="true"></span>NeGECAD</span></td>
+              <td>mesh</td>
+              <td class="num">89.7</td>
+              <td class="num">.17</td>
+              <td class="num">2.1</td>
+              <td class="num">82.7</td>
+              <td class="num">.17</td>
+              <td class="num">4.8</td>
+            </tr>
+            <tr class="plot-row">
+              <td><span class="method-cell"><span class="marker marker-solid" aria-hidden="true"></span>NeGECAD</span></td>
+              <td>mesh + 4 views</td>
+              <td class="num">89.3</td>
+              <td class="num">.17</td>
+              <td class="num">3.0</td>
+              <td class="num">83.0</td>
+              <td class="num">.17</td>
+              <td class="num">5.3</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="figure-note">Single training run per configuration, greedy decoding. CD is the median Chamfer distance (&times;10<sup>3</sup>) and IR is the invalidity ratio (%). Baseline numbers are taken from their papers.</p>
+    </section>
+
+    <!-- 7. Curved vs Prismatic Gains Table -->
+    <section class="table-section" id="gains">
+      <h2 class="section-heading">Curved and prismatic subsets</h2>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th rowspan="2">METHOD</th>
+              <th rowspan="2">INPUT</th>
+              <th colspan="2" class="group-head">DEEPCAD (IoU GAIN)</th>
+              <th colspan="2" class="group-head">FUSION360 (IoU GAIN)</th>
+            </tr>
+            <tr>
+              <th class="num">CURVED</th>
+              <th class="num">PRISMATIC</th>
+              <th class="num">CURVED</th>
+              <th class="num">PRISMATIC</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="method-cell"><span class="marker marker-solid" aria-hidden="true"></span>NeGECAD</span></td>
+              <td>mesh</td>
+              <td class="num">+3.1</td>
+              <td class="num">+1.3</td>
+              <td class="num">+3.0</td>
+              <td class="num">+0.2</td>
+            </tr>
+            <tr>
+              <td><span class="method-cell"><span class="marker marker-solid" aria-hidden="true"></span>NeGECAD</span></td>
+              <td>mesh + 4 views</td>
+              <td class="num">+3.3</td>
+              <td class="num">+1.1</td>
+              <td class="num">+3.6</td>
+              <td class="num">+2.2</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="figure-note">Mean per-mesh IoU gain over cadrille with point-cloud input, on the meshes where both programs execute. On DeepCAD, the curved-minus-prismatic contrast is significant for both configurations (95% bootstrap confidence interval above zero).</p>
+    </section>
+
+    <!-- 8. Qualitative Comparison -->
+    <section class="qual-section" id="qualitative">
+      <h2 class="section-heading">Qualitative comparison</h2>
+      <div class="qual-grid qual-single">
+        <div class="qual-card" data-col="0">
+          <div class="qual-frame">
+            <img
+              src="static/images/qualitative.png"
+              alt="Nine Fusion360 meshes in columns. Rows: cadrille with point-cloud input, NeGECAD with mesh input, NeGECAD with mesh and images, and the ground truth."
+              width="3150"
+              height="1300"
+              data-img="2"
+            >
+          </div>
+        </div>
+      </div>
+      <p class="figure-note">Fusion360 test meshes. Rows: the released cadrille checkpoint with point-cloud input; NeGECAD with mesh input; NeGECAD with mesh and 4 views; the ground truth. The number below each reconstruction is its Chamfer distance (&times;10<sup>3</sup>).</p>
+    </section>
+
+    <!-- 9. BibTeX -->
+    <section class="bibtex-section two-col" id="bibtex">
+      <div>
+        <h2 class="section-heading">BibTeX</h2>
+      </div>
+      <div class="bibtex-box">
+        <button type="button" class="copy-control" id="bib-copy-btn" aria-label="Copy BibTeX">&#10697; Copy</button>
+        <pre class="bibtex-code" id="bibtex-text">@inproceedings{leonardo2027negecad,
+  title     = {{NeGECAD}: Neural Geometry Encoding for {CAD} Program Reconstruction of Curved Surfaces},
+  author    = {Leonardo and Liu, Zhenyang and Ge, Xiaodong and Deng, Qi and Li, Bin and Xue, Xiangyang},
+  booktitle = {Proceedings of the AAAI Conference on Artificial Intelligence},
+  year      = {2027}
+}</pre>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="site-footer two-col">
+      <div>
+        <p class="footer-copyright">&copy; 2026 The NeGECAD authors.</p>
+      </div>
+      <div class="footer-right">
+        Hosted on <a href="https://pages.github.com/" target="_blank" rel="noopener noreferrer">GitHub Pages</a>
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      var prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      function copyBibtex(triggerEl, labelEl, defaultText, copiedText) {
+        var bibText = document.getElementById('bibtex-text').textContent;
+        function showCopied() {
+          labelEl.textContent = copiedText;
+          clearTimeout(triggerEl._copyTimer);
+          triggerEl._copyTimer = setTimeout(function () {
+            labelEl.textContent = defaultText;
+          }, 1200);
+        }
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(bibText).then(showCopied).catch(function () {
+            fallbackCopy(bibText);
+            showCopied();
+          });
+        } else {
+          fallbackCopy(bibText);
+          showCopied();
+        }
+      }
+
+      function fallbackCopy(text) {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+
+      var bibCopyBtn = document.getElementById('bib-copy-btn');
+      if (bibCopyBtn) {
+        bibCopyBtn.addEventListener('click', function () {
+          copyBibtex(bibCopyBtn, bibCopyBtn, '\u29C9 Copy', 'Copied');
+        });
+      }
+
+      var headerCopyBtn = document.getElementById('header-copy-bib');
+      var headerCopyLabel = document.getElementById('header-copy-label');
+      if (headerCopyBtn && headerCopyLabel) {
+        headerCopyBtn.addEventListener('click', function () {
+          copyBibtex(headerCopyBtn, headerCopyLabel, 'Copy BibTeX', 'Copied');
+        });
+      }
+
+      if (prefersReduced) return;
+
+      try {
+        document.documentElement.classList.add('js-anim');
+
+        // On load: Title lines, Meta block, Teaser artwork
+        var titleLines = document.querySelectorAll('.title-line');
+        titleLines.forEach(function (line, i) {
+          setTimeout(function () {
+            line.classList.add('is-visible');
+          }, 40 + i * 70);
+        });
+
+        var metaCol = document.querySelector('.meta-col');
+        if (metaCol) {
+          setTimeout(function () {
+            metaCol.classList.add('is-visible');
+          }, 250);
+        }
+
+        var teaserWell = document.querySelector('.teaser-well');
+        if (teaserWell) {
+          setTimeout(function () {
+            teaserWell.classList.add('is-visible');
+          }, 400);
+        }
+
+        // Scroll reveals
+        if ('IntersectionObserver' in window) {
+          var revealObserver = new IntersectionObserver(function (entries, obs) {
+            entries.forEach(function (entry) {
+              if (!entry.isIntersecting) return;
+              var el = entry.target;
+
+              if (el.id === 'results-table') {
+                var rows = el.querySelectorAll('tbody tr.plot-row');
+                rows.forEach(function (row, idx) {
+                  setTimeout(function () {
+                    row.classList.add('is-plotted');
+                    setTimeout(function () {
+                      row.classList.add('is-filled');
+                    }, 500);
+                  }, idx * 60);
+                });
+              } else if (el.classList.contains('qual-grid')) {
+                var cards = el.querySelectorAll('.qual-card');
+                cards.forEach(function (card) {
+                  var col = parseInt(card.getAttribute('data-col'), 10) || 0;
+                  setTimeout(function () {
+                    card.classList.add('is-visible');
+                  }, col * 90);
+                });
+              } else {
+                el.classList.add('is-visible');
+              }
+
+              obs.unobserve(el);
+            });
+          }, { threshold: 0.12 });
+
+          var targets = [
+            document.querySelector('.abstract-body'),
+            document.querySelector('.method-well'),
+            document.getElementById('results-table'),
+            document.querySelector('.qual-grid')
+          ];
+
+          targets.forEach(function (t) {
+            if (t) revealObserver.observe(t);
+          });
+        } else {
+          document.documentElement.classList.remove('js-anim');
+        }
+      } catch (err) {
+        document.documentElement.classList.remove('js-anim');
+      }
+    })();
+  </script>
+</body>
+</html>
