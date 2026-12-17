@@ -16,6 +16,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Noto+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
   <style>
     :root {
       --text: #4a4a4a;
@@ -31,6 +39,7 @@
     }
 
     * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
     html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
     body {
       margin: 0;
@@ -118,10 +127,52 @@
     }
     .is-teaser figcaption { font-size: 1.05rem; color: var(--text); }
     .card { padding: 1rem; background: #fff; border: 1px solid #e8e8e8; border-radius: 10px; }
+    .figure-card { max-width: 520px; margin-inline: auto; }
 
-    /* Method */
-    .columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2.5rem; align-items: center; }
-    .method-text h3:not(:first-child) { margin-top: 1.5rem; }
+    /* 3D comparison */
+    .thumbs { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin-bottom: 1.25rem; }
+    .thumb {
+      width: 76px;
+      height: 76px;
+      padding: 3px;
+      border: 2px solid transparent;
+      border-radius: 10px;
+      background: var(--band);
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .thumb img { width: 100%; height: 100%; object-fit: contain; }
+    .thumb:hover { border-color: #c4c4c4; }
+    .thumb[aria-pressed="true"] { border-color: var(--link); background: var(--ours); }
+    .panels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; transition: opacity 0.15s ease; }
+    .viewer.is-loading .panels { opacity: 0.55; }
+    .panel { overflow: hidden; background: #fff; border: 1px solid #e3e3e3; border-radius: 10px; }
+    .panel canvas {
+      display: block;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      background: linear-gradient(#fcfdfe, #eef2f7);
+      cursor: grab;
+      touch-action: pan-y;
+    }
+    .panel canvas:active { cursor: grabbing; }
+    .panel figcaption {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      max-width: none;
+      margin: 0;
+      padding: 0.55rem 0.8rem 0.6rem;
+      border-top: 1px solid #ececec;
+      font-size: 0.85rem;
+      line-height: 1.35;
+      text-align: left;
+    }
+    .panel.is-ours figcaption { background: var(--ours); }
+    .panel .name strong { display: block; font-size: 0.95rem; color: var(--heading); }
+    .panel .cd { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .panel .cd b { font-size: 1.05rem; color: var(--heading); }
 
     /* Results */
     .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-bottom: 2.25rem; }
@@ -177,10 +228,10 @@
     }
     .copy:hover { border-color: #b5b5b5; }
 
-    .footer { padding: 2.5rem 0 3rem; background: #fafafa; border-top: 1px solid #eee; font-size: 0.9rem; color: var(--muted); text-align: center; }
+    .footer { padding: 2.5rem 0 3rem; background: #fafafa; border-top: 1px solid #eee; font-size: 0.85rem; color: var(--muted); text-align: center; }
 
     @media (max-width: 820px) {
-      .columns { grid-template-columns: 1fr; gap: 1.75rem; }
+      .panels { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
     }
     @media (max-width: 640px) {
       .hero { padding: 2.5rem 0 1.5rem; }
@@ -190,6 +241,10 @@
       h2 { font-size: 1.6rem; }
       .stats { grid-template-columns: 1fr; }
       .justified p { text-align: left; }
+      .thumb { width: 60px; height: 60px; }
+      .panel figcaption { padding: 0.45rem 0.55rem 0.5rem; font-size: 0.78rem; }
+      .panel .name strong { font-size: 0.85rem; }
+      .panel .cd b { font-size: 0.9rem; }
     }
   </style>
 </head>
@@ -232,7 +287,7 @@
         <figure>
           <img src="static/images/overview.png" width="2000" height="685"
                alt="Previous methods give a vision-language model a sampled point cloud, rendered images and an instruction. NeGECAD replaces the point cloud with tokens from a mesh tokenizer that reads the observed mesh, and the model writes an editable CAD program.">
-          <figcaption>Previous methods (left) use a sparse point cloud sampled from the surface mesh. NeGECAD (right) uses mesh latent tokens to capture the curved-surface geometry that sparse sampling misses. From these tokens, the rendered views and the instruction text, the vision-language model writes a CadQuery program that executes into an editable CAD model.</figcaption>
+          <figcaption>NeGECAD replaces the sparse point cloud of previous methods with mesh latent tokens that capture curved-surface geometry.</figcaption>
         </figure>
       </div>
     </section>
@@ -240,48 +295,95 @@
     <section class="section is-band" id="abstract">
       <div class="container is-narrow justified">
         <h2>Abstract</h2>
-        <p>CAD program reconstruction takes observed 3D geometry and recovers the sequence of parametric modeling operations behind it as an executable program, restoring the shape to an editable CAD model. Existing large-language-model-based pipelines typically convert the input 3D geometry into a sparse point cloud, which preserves global shape. However, this conversion discards the dense local surface structure needed to recover precise construction parameters.</p>
-        <p>To supply the geometric features that accurate curved-surface reconstruction requires, we introduce NeGECAD, a neural geometry encoding that uses a mesh tokenizer to compress dense attributed surface samples into a compact set of mesh latent tokens. This tokenizer cross-attends learned queries to the input samples and refines them through a self-attention stack, outputting tokens that jointly encode global geometry and fine local surface structure. The tokenizer is trained as the encoder of a shape autoencoder that reconstructs occupancy, learning from 3D geometry alone, without any ground-truth CAD programs.</p>
-        <p>At the same input-token budget, NeGECAD outperforms the point-cloud pipeline by 2.6 IoU points on DeepCAD and 2.9 on the Fusion360 benchmark. Adding a small set of rendered views, NeGECAD achieves 83.0 IoU on Fusion360, a new state of the art under a matched training and inference protocol. More importantly, the gains concentrate on curved surfaces. With rendered views, the paired per-mesh gain over the point-cloud pipeline is 3.3 IoU on the curved subset of DeepCAD against 1.1 on the prismatic subset, a statistically significant difference, and Fusion360 shows the same direction with 3.6 against 2.2, highlighting NeGECAD's strength in reconstructing curved surfaces.</p>
+        <p>CAD program reconstruction takes observed 3D geometry and recovers the sequence of parametric modeling operations behind it as an executable program. Existing large-language-model-based pipelines typically convert the input 3D geometry into a sparse point cloud, which discards the dense local surface structure needed to recover precise construction parameters. We introduce NeGECAD, a neural geometry encoding that uses a mesh tokenizer to compress dense attributed surface samples into a compact set of mesh latent tokens. The tokenizer learns from 3D geometry alone, without any ground-truth CAD programs. At the same input-token budget, NeGECAD outperforms the point-cloud pipeline by 2.6 IoU points on DeepCAD and 2.9 on the Fusion360 benchmark, and the gains concentrate on curved surfaces.</p>
       </div>
     </section>
 
-    <section class="section" id="method">
+    <section class="section" id="comparison">
+      <div class="container is-wide">
+        <h2>3D comparison</h2>
+
+        <div class="viewer" id="viewer" hidden>
+          <div class="thumbs" role="group" aria-label="Test mesh">
+            <button class="thumb" type="button" data-id="65569" data-cd="117.8 0.76 0.18" aria-label="Mesh 65569" aria-pressed="false"><img src="static/images/thumbs/65569.png" width="176" height="176" alt=""></button>
+            <button class="thumb" type="button" data-id="41896" data-cd="12.6 0.13 0.14" aria-label="Mesh 41896" aria-pressed="false"><img src="static/images/thumbs/41896.png" width="176" height="176" alt=""></button>
+            <button class="thumb" type="button" data-id="56068" data-cd="11.2 11.9 0.06" aria-label="Mesh 56068" aria-pressed="false"><img src="static/images/thumbs/56068.png" width="176" height="176" alt=""></button>
+            <button class="thumb" type="button" data-id="77976" data-cd="10.3 0.07 0.08" aria-label="Mesh 77976" aria-pressed="false"><img src="static/images/thumbs/77976.png" width="176" height="176" alt=""></button>
+            <button class="thumb" type="button" data-id="89527" data-cd="6.4 0.16 0.16" aria-label="Mesh 89527" aria-pressed="false"><img src="static/images/thumbs/89527.png" width="176" height="176" alt=""></button>
+            <button class="thumb" type="button" data-id="33147" data-cd="6.3 0.89 0.70" aria-label="Mesh 33147" aria-pressed="false"><img src="static/images/thumbs/33147.png" width="176" height="176" alt=""></button>
+            <button class="thumb" type="button" data-id="23231" data-cd="5.3 0.42 0.23" aria-label="Mesh 23231" aria-pressed="false"><img src="static/images/thumbs/23231.png" width="176" height="176" alt=""></button>
+            <button class="thumb" type="button" data-id="30690" data-cd="3.4 0.20 0.14" aria-label="Mesh 30690" aria-pressed="false"><img src="static/images/thumbs/30690.png" width="176" height="176" alt=""></button>
+            <button class="thumb" type="button" data-id="41970" data-cd="1.1 0.11 0.09" aria-label="Mesh 41970" aria-pressed="false"><img src="static/images/thumbs/41970.png" width="176" height="176" alt=""></button>
+          </div>
+
+          <div class="panels">
+            <figure class="panel" data-node="cadrille">
+              <canvas aria-label="cadrille reconstruction"></canvas>
+              <figcaption>
+                <span class="name"><strong>cadrille</strong>point cloud</span>
+                <span class="cd">CD <b data-cd-value></b></span>
+              </figcaption>
+            </figure>
+            <figure class="panel is-ours" data-node="mesh">
+              <canvas aria-label="NeGECAD reconstruction from the mesh"></canvas>
+              <figcaption>
+                <span class="name"><strong>NeGECAD</strong>mesh</span>
+                <span class="cd">CD <b data-cd-value></b></span>
+              </figcaption>
+            </figure>
+            <figure class="panel is-ours" data-node="imgmesh">
+              <canvas aria-label="NeGECAD reconstruction from the mesh and 4 views"></canvas>
+              <figcaption>
+                <span class="name"><strong>NeGECAD</strong>mesh + 4 views</span>
+                <span class="cd">CD <b data-cd-value></b></span>
+              </figcaption>
+            </figure>
+            <figure class="panel" data-node="gt">
+              <canvas aria-label="Ground truth"></canvas>
+              <figcaption>
+                <span class="name"><strong>Ground truth</strong>Fusion360</span>
+              </figcaption>
+            </figure>
+          </div>
+          <p class="caption">Drag to rotate. CD is the Chamfer distance (&times;10<sup>3</sup>).</p>
+        </div>
+
+        <figure id="comparison-static">
+          <img src="static/images/qualitative.png" width="3150" height="1300" loading="lazy"
+               alt="Nine Fusion360 meshes in columns. Rows: cadrille with point-cloud input, NeGECAD with mesh input, NeGECAD with mesh and images, and the ground truth.">
+          <figcaption>Fusion360 test meshes. The number below each reconstruction is its Chamfer distance (&times;10<sup>3</sup>).</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section is-band" id="method">
       <div class="container">
         <h2>Method</h2>
-        <div class="columns">
-          <figure>
-            <img src="static/images/tokenizer.png" width="2000" height="1939"
+        <figure>
+          <div class="card figure-card">
+            <img src="static/images/tokenizer.png" width="2000" height="1939" loading="lazy"
                  alt="The mesh tokenizer: 8,192 surface samples with positions and attributes are embedded and cross-attended by 256 learned queries, refined by six self-attention blocks into 256 mesh latents. An occupancy decoder classifies query points as inside or outside during pretraining.">
-            <figcaption>Mesh tokenizer pretraining. The encoder (left) compresses 8,192 attributed surface samples into 256 mesh latents. The occupancy decoder (right) predicts inside or outside per query and is discarded after pretraining.</figcaption>
-          </figure>
-          <div class="method-text">
-            <h3>Mesh tokenizer</h3>
-            <p>8,192 surface samples, each with its position and five attribute channels (the face normal, the dihedral sharpness and the distance to the nearest sharp edge), are embedded and cross-attended by 256 learned queries, then refined by six self-attention blocks. The result is 256 mesh latent tokens.</p>
-            <h3>Pretraining without CAD programs</h3>
-            <p>The tokenizer is pretrained by occupancy prediction. An occupancy decoder classifies query points as inside or outside the solid, so the encoder learns from 3D geometry alone. After pretraining, the encoder is frozen.</p>
-            <h3>Program generation</h3>
-            <p>The frozen tokenizer feeds a Qwen2-VL-2B generator, fine-tuned on CAD-Recode to write CadQuery code. Rendered views, when used, go through the vision tower of the same model.</p>
           </div>
-        </div>
+          <figcaption>The mesh tokenizer compresses 8,192 attributed surface samples into 256 mesh latents. It is pretrained by occupancy prediction, without CAD programs, and then frozen.</figcaption>
+        </figure>
       </div>
     </section>
 
-    <section class="section is-band" id="results">
+    <section class="section" id="results">
       <div class="container">
         <h2>Results</h2>
         <div class="stats">
-          <div class="stat card">
+          <div class="stat">
             <strong>+2.6</strong>
-            <span>IoU on DeepCAD over cadrille at the same 256-token budget</span>
+            <span>IoU on DeepCAD over cadrille</span>
           </div>
-          <div class="stat card">
+          <div class="stat">
             <strong>+2.9</strong>
-            <span>IoU on Fusion360 over cadrille at the same 256-token budget</span>
+            <span>IoU on Fusion360 over cadrille</span>
           </div>
-          <div class="stat card">
+          <div class="stat">
             <strong>83.0</strong>
-            <span>IoU on Fusion360 with mesh + 4 views, a new state of the art under a matched training and inference protocol</span>
+            <span>IoU on Fusion360 with mesh + 4 views</span>
           </div>
         </div>
 
@@ -359,7 +461,7 @@
             </table>
           </div>
         </div>
-        <p class="caption">Single training run per configuration, greedy decoding. CD is the median Chamfer distance (&times;10<sup>3</sup>) and IR is the invalidity ratio (%). Baseline numbers are taken from their papers. For IoU and CD, the best result is bold and the second best is underlined.</p>
+        <p class="caption">CD is the median Chamfer distance (&times;10<sup>3</sup>) and IR is the invalidity ratio (%). Baseline numbers are from their papers. Best in bold, second best underlined.</p>
 
         <h3 class="subheading">Curved and prismatic subsets</h3>
         <div class="card">
@@ -400,18 +502,7 @@
             </table>
           </div>
         </div>
-        <p class="caption">Mean per-mesh IoU gain over cadrille with point-cloud input, on the meshes where both programs execute. On DeepCAD, the curved-minus-prismatic contrast is significant for both configurations (95% bootstrap confidence interval above zero).</p>
-      </div>
-    </section>
-
-    <section class="section" id="qualitative">
-      <div class="container is-wide">
-        <h2>Qualitative comparison</h2>
-        <figure>
-          <img src="static/images/qualitative.png" width="3150" height="1300" loading="lazy"
-               alt="Nine Fusion360 meshes in columns. Rows: cadrille with point-cloud input, NeGECAD with mesh input, NeGECAD with mesh and images, and the ground truth.">
-          <figcaption>Fusion360 test meshes. Rows: the released cadrille checkpoint with point-cloud input; NeGECAD with mesh input; NeGECAD with mesh and 4 views; the ground truth. The number below each reconstruction is its Chamfer distance (&times;10<sup>3</sup>).</figcaption>
-        </figure>
+        <p class="caption">Mean per-mesh IoU gain over cadrille, on the meshes where both programs execute.</p>
       </div>
     </section>
 
@@ -433,7 +524,7 @@
 
   <footer class="footer">
     <div class="container">
-      <p>&copy; 2026 The NeGECAD authors. The source of this page is on <a href="https://github.com/negecad/negecad.github.io">GitHub</a>.</p>
+      <p>&copy; 2026 The NeGECAD authors. The ground-truth meshes are a portion of the <a href="https://github.com/AutodeskAILab/Fusion360GalleryDataset">Fusion 360 Gallery Dataset</a>, for non-commercial research use only.</p>
     </div>
   </footer>
 
@@ -472,6 +563,7 @@
       });
     })();
   </script>
+  <script type="module" src="static/js/viewer.js"></script>
 
 </body>
 </html>
